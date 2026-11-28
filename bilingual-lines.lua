@@ -18,6 +18,8 @@ local menu_binding_names = {
     "bilingual-lines-page-down",
     "bilingual-lines-select",
     "bilingual-lines-visibility",
+    "bilingual-lines-wheel-up",
+    "bilingual-lines-wheel-down",
 }
 
 local function read_file(path)
@@ -97,15 +99,49 @@ local function render_menu()
     local line_height = font_size * 1.25
     local language_gap = font_size * 0.25
     local phrase_gap = font_size * 0.75
-    local phrase_height = line_height * 2 + language_gap + phrase_gap
     local text_left = math.floor(width * 0.06)
     local text_top = math.floor(height * 0.06)
     local phrase_top = text_top + line_height + phrase_gap
     local available_height = math.floor(height * 0.94) - phrase_top
-    local visible_count = math.max(1, math.floor(available_height / phrase_height))
-    local first = math.max(1, selected_phrase - math.floor(visible_count / 2))
-    local last = math.min(#phrases, first + visible_count - 1)
-    first = math.max(1, last - visible_count + 1)
+
+    local function get_phrase_height(phrase)
+        local result = phrase_gap
+        if phrase.primary ~= "" then
+            result = result + line_height
+        end
+        if phrase.secondary ~= "" then
+            if phrase.primary ~= "" then
+                result = result + language_gap
+            end
+            result = result + line_height
+        end
+        return result
+    end
+
+    local first = selected_phrase
+    local last = selected_phrase
+    local used_height = get_phrase_height(phrases[selected_phrase])
+    local height_before = 0
+    local height_after = 0
+
+    while true do
+        local previous_height = first > 1 and get_phrase_height(phrases[first - 1]) or nil
+        local next_height = last < #phrases and get_phrase_height(phrases[last + 1]) or nil
+        local previous_fits = previous_height and used_height + previous_height <= available_height
+        local next_fits = next_height and used_height + next_height <= available_height
+
+        if not previous_fits and not next_fits then
+            break
+        elseif previous_fits and (not next_fits or height_before <= height_after) then
+            first = first - 1
+            used_height = used_height + previous_height
+            height_before = height_before + previous_height
+        else
+            last = last + 1
+            used_height = used_height + next_height
+            height_after = height_after + next_height
+        end
+    end
 
     local events = {
         string.format(
@@ -211,6 +247,16 @@ local function move_selection(amount)
     render_menu()
 end
 
+local function add_wheel_bindings()
+    mp.add_forced_key_binding("WHEEL_UP", menu_binding_names[7], function() move_selection(-1) end)
+    mp.add_forced_key_binding("WHEEL_DOWN", menu_binding_names[8], function() move_selection(1) end)
+end
+
+local function remove_wheel_bindings()
+    mp.remove_key_binding(menu_binding_names[7])
+    mp.remove_key_binding(menu_binding_names[8])
+end
+
 local function toggle_menu_visibility()
     if not menu_open then
         return
@@ -218,8 +264,10 @@ local function toggle_menu_visibility()
 
     menu_visible = not menu_visible
     if menu_visible then
+        add_wheel_bindings()
         render_menu()
     else
+        remove_wheel_bindings()
         overlay:remove()
     end
 end
@@ -239,6 +287,7 @@ local function add_menu_bindings()
     mp.add_forced_key_binding("PGDWN", menu_binding_names[4], function() move_selection(5) end, { repeatable = true })
     mp.add_forced_key_binding("ENTER", menu_binding_names[5], select_phrase)
     mp.add_forced_key_binding("TAB", menu_binding_names[6], toggle_menu_visibility)
+    add_wheel_bindings()
 end
 
 local function show_bilingual_lines()
@@ -264,17 +313,16 @@ local function show_bilingual_lines()
     render_menu()
 end
 
-local function toggle_pause_with_bilingual_lines()
-    if menu_open then
-        close_menu(true)
-    elseif mp.get_property_bool("pause") then
-        mp.set_property_bool("pause", false)
-    else
-        mp.set_property_bool("pause", true)
-        show_bilingual_lines()
+local function handle_pause_change(_, paused)
+    if paused then
+        if not menu_open then
+            show_bilingual_lines()
+        end
+    elseif menu_open then
+        close_menu(false)
     end
 end
 
 mp.register_event("video-reconfig", render_menu)
+mp.observe_property("pause", "bool", handle_pause_change)
 mp.add_key_binding("g-b", "bilingual-subtitle-lines", show_bilingual_lines)
-mp.add_forced_key_binding("SPACE", "pause-with-bilingual-lines", toggle_pause_with_bilingual_lines)

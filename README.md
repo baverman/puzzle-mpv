@@ -25,10 +25,11 @@ The wrapper prepends `C:\msys64\ucrt64\bin` and `C:\msys64\usr\bin` to `PATH`.
 
 ## MPV controls
 
-- `Space`: pause and open the bilingual subtitle menu
-- `Space` again: close the menu and resume
+- Pausing playback opens the bilingual subtitle menu
+- Resuming playback closes the menu
 - `Tab`: hide or restore the menu while paused
 - `Up` / `Down`: select a phrase
+- Mouse wheel: select the previous or next phrase while the menu is visible
 - `Page Up` / `Page Down`: move five phrases
 - `Enter`: seek to the selected phrase and resume
 - `Alt+v`: toggle secondary subtitles
