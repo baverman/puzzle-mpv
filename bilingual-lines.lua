@@ -93,7 +93,7 @@ local function render_menu()
         width, height = 1280, 720
     end
 
-    local font_size = math.max(18, math.min(32, math.floor(height / 22)))
+    local font_size = math.max(18, math.floor(height / 22))
     local line_height = font_size * 1.25
     local language_gap = font_size * 0.25
     local phrase_gap = font_size * 0.75
